@@ -126,12 +126,12 @@ struct SkipIntroOutroSheet: View {
             .navigationTitle("跳过头尾设置")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button("清零") {
                         player.skipSettings = SkipSettings(isEnabled: false, introSeconds: 0, outroSeconds: 0)
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("完成") {
                         dismiss()
                     }

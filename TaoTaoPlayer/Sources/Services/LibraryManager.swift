@@ -193,36 +193,36 @@ final class LibraryManager: ObservableObject {
                     let destDir = folderBaseName.isEmpty ? docsURL : docsURL.appendingPathComponent(folderBaseName, isDirectory: true)
                     try? fm.createDirectory(at: destDir, withIntermediateDirectories: true)
 
-                    if let enumerator = fm.enumerator(
+                    let discoveredURLs = (fm.enumerator(
                         at: rootURL,
                         includingPropertiesForKeys: [.isRegularFileKey, .isHiddenKey],
                         options: [.skipsHiddenFiles]
-                    ) {
-                        for case let fileURL as URL in enumerator {
-                            let isRegular = (try? fileURL.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) ?? false
-                            guard isRegular else { continue }
+                    )?.allObjects as? [URL]) ?? []
 
-                            let ext = fileURL.pathExtension.lowercased()
-                            if ext == "wma" {
-                                skippedWmaCount += 1
-                                continue
-                            }
-                            guard Self.supportedExtensions.contains(ext) else {
-                                skippedOtherCount += 1
-                                continue
-                            }
+                    for fileURL in discoveredURLs {
+                        let isRegular = (try? fileURL.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) ?? false
+                        guard isRegular else { continue }
 
-                            let destURL = Self.uniqueDestinationURL(for: fileURL.lastPathComponent, in: destDir)
-                            do {
-                                try fm.copyItem(at: fileURL, to: destURL)
-                                importedCount += 1
-                                let count = importedCount
-                                await MainActor.run {
-                                    self?.importStatusMessage = "已导入 \(count) 个音频..."
-                                }
-                            } catch {
-                                skippedOtherCount += 1
+                        let ext = fileURL.pathExtension.lowercased()
+                        if ext == "wma" {
+                            skippedWmaCount += 1
+                            continue
+                        }
+                        guard Self.supportedExtensions.contains(ext) else {
+                            skippedOtherCount += 1
+                            continue
+                        }
+
+                        let destURL = Self.uniqueDestinationURL(for: fileURL.lastPathComponent, in: destDir)
+                        do {
+                            try fm.copyItem(at: fileURL, to: destURL)
+                            importedCount += 1
+                            let count = importedCount
+                            await MainActor.run {
+                                self?.importStatusMessage = "已导入 \(count) 个音频..."
                             }
+                        } catch {
+                            skippedOtherCount += 1
                         }
                     }
                 } else {

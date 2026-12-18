@@ -26,6 +26,7 @@ jobs:
 
       - name: Build unsigned iOS app
         run: |
+          set -o pipefail
           xcodebuild build \
             -project TaoTaoPlayer.xcodeproj \
             -scheme TaoTaoPlayer \
@@ -35,7 +36,12 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
+            CODE_SIGNING_IDENTITY="" 2>&1 | tee build.log || {
+              grep -E "error:|BUILD FAILED" build.log | head -n 30 | while IFS= read -r line; do
+                echo "::error::$line"
+              done
+              exit 1
+            }
 
       - name: Package IPA
         run: |

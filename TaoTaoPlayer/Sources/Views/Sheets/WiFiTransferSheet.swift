@@ -98,7 +98,7 @@ struct WiFiTransferSheet: View {
             .navigationTitle("Wi-Fi 传书")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("关闭") {
                         dismiss()
                     }

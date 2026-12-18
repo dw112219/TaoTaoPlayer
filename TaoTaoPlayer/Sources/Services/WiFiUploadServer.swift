@@ -97,14 +97,15 @@ final class WiFiUploadServer: ObservableObject {
 
         for ptr in sequence(first: firstAddr, next: { $0.pointee.ifa_next }) {
             let interface = ptr.pointee
-            let addrFamily = interface.ifa_addr.pointee.sa_family
+            guard let addr = interface.ifa_addr, let ifaName = interface.ifa_name else { continue }
+            let addrFamily = addr.pointee.sa_family
             if addrFamily == UInt8(AF_INET) {
-                let name = String(cString: interface.ifa_name)
+                let name = String(cString: ifaName)
                 if name == "en0" {
                     var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
                     getnameinfo(
-                        interface.ifa_addr,
-                        socklen_t(interface.ifa_addr.pointee.sa_len),
+                        addr,
+                        socklen_t(addr.pointee.sa_len),
                         &hostname,
                         socklen_t(hostname.count),
                         nil,

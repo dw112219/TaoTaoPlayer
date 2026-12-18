@@ -108,7 +108,7 @@ struct SleepTimerSheet: View {
             .navigationTitle("定时播放")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("完成") {
                         dismiss()
                     }

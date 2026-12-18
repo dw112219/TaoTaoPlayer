@@ -80,7 +80,7 @@ struct PlaylistsView: View {
             }
             .navigationTitle("播放列表")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
                         newPlaylistName = ""
                         showCreateAlert = true
@@ -156,7 +156,7 @@ struct ActiveQueueDetailView: View {
         .navigationTitle("当前播放队列")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 EditButton()
             }
         }
@@ -252,7 +252,7 @@ struct CustomPlaylistDetailView: View {
         .navigationTitle(playlist?.name ?? "播放列表")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .navigationBarTrailing) {
                 Button {
                     showAddTracksSheet = true
                 } label: {
@@ -316,10 +316,10 @@ struct MultiSelectLibraryTracksSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, prompt: "搜索音频")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button("取消") { dismiss() }
                 }
-                ToolbarItemGroup(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
                     Button(selectedPaths.count == filteredTracks.count && !filteredTracks.isEmpty ? "全不选" : "全选") {
                         if selectedPaths.count == filteredTracks.count {
                             selectedPaths.removeAll()

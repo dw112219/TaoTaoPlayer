@@ -138,7 +138,7 @@ struct LibraryView: View {
             .navigationTitle("媒体库")
             .searchable(text: $searchText, prompt: "搜索集数或文件名")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button {
                         showWiFiSheet = true
                     } label: {
@@ -146,7 +146,7 @@ struct LibraryView: View {
                     }
                 }
 
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
                         Button {
                             importTargetFolder = nil
@@ -388,7 +388,7 @@ struct TrackCollectionView: View {
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $searchText, prompt: "筛选集数")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 Menu {
                     Button {
                         onImportFiles()
@@ -505,10 +505,10 @@ struct SelectPlaylistSheet: View {
             .navigationTitle("添加到播放列表")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button("取消") { dismiss() }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
                         newName = ""
                         showCreateAlert = true
