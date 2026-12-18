@@ -194,11 +194,11 @@ final class AudioEnginePlayer: ObservableObject {
             queue: .main
         ) { [weak self] notification in
             guard let userInfo = notification.userInfo,
-                  let typeValue = userInfo[AVAudioSession.interruptionTypeKey] as? UInt,
+                  let typeValue = userInfo[AVAudioSessionInterruptionTypeKey] as? UInt,
                   let type = AVAudioSession.InterruptionType(rawValue: typeValue) else {
                 return
             }
-            let optionsValue = userInfo[AVAudioSession.interruptionOptionKey] as? UInt ?? 0
+            let optionsValue = userInfo[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
             Task { @MainActor [weak self] in
                 self?.handleAudioInterruption(type: type, optionsRawValue: optionsValue)
             }
@@ -210,7 +210,7 @@ final class AudioEnginePlayer: ObservableObject {
             queue: .main
         ) { [weak self] notification in
             guard let userInfo = notification.userInfo,
-                  let reasonValue = userInfo[AVAudioSession.routeChangeReasonKey] as? UInt,
+                  let reasonValue = userInfo[AVAudioSessionRouteChangeReasonKey] as? UInt,
                   let reason = AVAudioSession.RouteChangeReason(rawValue: reasonValue) else {
                 return
             }
