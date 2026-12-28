@@ -25,6 +25,7 @@ final class WiFiUploadServer: ObservableObject {
             params.allowLocalEndpointReuse = true
             let port = NWEndpoint.Port(rawValue: 8080) ?? .any
             let newListener = try NWListener(using: params, on: port)
+            newListener.service = NWListener.Service(name: "Tao Player", type: "_http._tcp")
 
             newListener.stateUpdateHandler = { [weak self] state in
                 Task { @MainActor [weak self] in
@@ -273,9 +274,10 @@ private final class UploadConnectionSession: @unchecked Sendable {
         }
 
         let queryMap = Dictionary(
-            uniqueKeysWithValues: (comps.queryItems ?? []).compactMap { item in
+            (comps.queryItems ?? []).compactMap { item in
                 item.value.map { (item.name, $0) }
-            }
+            },
+            uniquingKeysWith: { _, last in last }
         )
 
         let rawName = queryMap["name"] ?? "audio_\(Int(Date().timeIntervalSince1970)).m4a"
@@ -395,7 +397,7 @@ private final class UploadConnectionSession: @unchecked Sendable {
     <head>
       <meta charset="UTF-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-      <title>韬韬播放器 - Wi-Fi 传书</title>
+      <title>Tao Player - Wi-Fi 传书</title>
       <style>
         body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; background: #101322; color: #f3f4f6; margin: 0; padding: 24px; }
         .card { max-width: 680px; margin: 0 auto; background: #1a1f36; border-radius: 16px; padding: 24px; box-shadow: 0 12px 32px rgba(0,0,0,0.35); }
@@ -414,7 +416,7 @@ private final class UploadConnectionSession: @unchecked Sendable {
     </head>
     <body>
       <div class="card">
-        <h1>韬韬播放器 · Wi-Fi 无线传书</h1>
+        <h1>Tao Player · Wi-Fi 无线传书</h1>
         <p class="sub">支持格式：.m4a、.mp3、.flac、.wav、.aac、.m4b。上传期间请保持 iPhone 屏幕常亮。</p>
         <label for="folder">保存到文件夹（可输入书名，留空则放在根目录）：</label>
         <input id="folder" type="text" placeholder="例如：诡秘之主" />

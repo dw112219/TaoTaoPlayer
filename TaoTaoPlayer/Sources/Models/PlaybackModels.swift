@@ -1,35 +1,34 @@
 import Foundation
 
 enum PlayMode: String, Codable, CaseIterable, Identifiable {
-    case sequential
-    case repeatAll
-    case repeatOne
-    case shuffle
+    case forward
+    case reverse
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .sequential: return "顺序播放"
-        case .repeatAll: return "列表循环"
-        case .repeatOne: return "单曲循环"
-        case .shuffle: return "随机播放"
+        case .forward: return "顺序播放"
+        case .reverse: return "逆序播放"
+        }
+    }
+
+    var shortTitle: String {
+        switch self {
+        case .forward: return "顺序"
+        case .reverse: return "逆序"
         }
     }
 
     var systemImage: String {
         switch self {
-        case .sequential: return "list.number"
-        case .repeatAll: return "repeat"
-        case .repeatOne: return "repeat.1"
-        case .shuffle: return "shuffle"
+        case .forward: return "arrow.down.circle"
+        case .reverse: return "arrow.up.circle"
         }
     }
 
     var next: PlayMode {
-        let all = Self.allCases
-        guard let idx = all.firstIndex(of: self) else { return .sequential }
-        return all[(idx + 1) % all.count]
+        self == .forward ? .reverse : .forward
     }
 }
 
@@ -46,26 +45,31 @@ enum SleepTimerTarget: Equatable {
 
 struct SkipSettings: Codable, Equatable {
     var isEnabled: Bool = false
-    var introSeconds: Double = 0
-    var outroSeconds: Double = 0
+    var introSeconds: Double = 10.0
+    var outroSeconds: Double = 10.0
 }
 
 enum EQPreset: String, Codable, CaseIterable, Identifiable {
     case original = "原声直出"
-    case vocal = "清晰人声"
-    case bassBoost = "低音增强"
-    case nightMode = "夜间柔和"
+    case clearVoice = "清晰人声"
+    case warmBaritone = "磁性男声"
+    case earCare = "长效护耳"
+    case sleepSoft = "深夜助眠"
+    case theater = "剧场沉浸"
     case custom = "自定义"
 
     var id: String { rawValue }
 
+    // 10-band Ximalaya-style audiobook frequencies: 32, 63, 125, 250, 500, 1k, 2k, 4k, 8k, 16k
     var defaultGains: [Float] {
         switch self {
-        case .original: return [0, 0, 0, 0, 0]
-        case .vocal: return [-2, 1, 4, 5, 2]
-        case .bassBoost: return [6, 4, 0, 0, 1]
-        case .nightMode: return [-4, 1, 2, 0, -4]
-        case .custom: return [0, 0, 0, 0, 0]
+        case .original:     return [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        case .clearVoice:   return [-3, -2, 0, 1, 2, 4, 3.5, 2, -1, -3]
+        case .warmBaritone: return [-2, 0, 2, 3, 1.5, 2, 1, 0, -2, -3]
+        case .earCare:      return [-4, -2, 0, 1.5, 1, 2.5, 1.5, -1, -3.5, -5]
+        case .sleepSoft:    return [-5, -3, -1, 1, 1.5, 2, 0, -2.5, -4, -6]
+        case .theater:      return [2, 3, 1.5, 1, 0, 2, 2.5, 3, 1.5, 0]
+        case .custom:       return [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         }
     }
 }
@@ -73,10 +77,10 @@ enum EQPreset: String, Codable, CaseIterable, Identifiable {
 struct EQSettings: Codable, Equatable {
     var isEnabled: Bool = false
     var preset: EQPreset = .original
-    var bandGains: [Float] = [0, 0, 0, 0, 0]
+    var bandGains: [Float] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
-    static let frequencies: [Float] = [60, 230, 910, 3600, 14000]
-    static let frequencyLabels: [String] = ["60Hz", "230Hz", "910Hz", "3.6kHz", "14kHz"]
+    static let frequencies: [Float] = [32, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
+    static let frequencyLabels: [String] = ["32", "63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"]
 }
 
 enum TimeFormatter {
@@ -91,5 +95,13 @@ enum TimeFormatter {
         } else {
             return String(format: "%02d:%02d", minutes, secs)
         }
+    }
+
+    static func formatSeconds(_ seconds: Double) -> String {
+        let rounded = (seconds * 2).rounded() / 2
+        if rounded.truncatingRemainder(dividingBy: 1) == 0 {
+            return "\(Int(rounded))s"
+        }
+        return String(format: "%.1fs", rounded)
     }
 }

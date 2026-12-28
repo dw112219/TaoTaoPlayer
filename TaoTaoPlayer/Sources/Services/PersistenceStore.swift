@@ -14,6 +14,7 @@ final class PersistenceStore {
         static let queuePaths = "tt_queuePaths"
         static let currentTrackPath = "tt_currentTrackPath"
         static let customPlaylists = "tt_customPlaylists"
+        static let themeID = "tt_themeID"
     }
 
     private init() {}
@@ -21,10 +22,13 @@ final class PersistenceStore {
     var playbackRate: Float {
         get {
             let val = defaults.float(forKey: Keys.playbackRate)
-            return val >= 0.5 && val <= 2.0 ? val : 1.0
+            guard val >= 0.5 && val <= 2.0 else { return 1.0 }
+            return (val * 10).rounded() / 10
         }
         set {
-            defaults.set(min(2.0, max(0.5, newValue)), forKey: Keys.playbackRate)
+            let clamped = min(2.0, max(0.5, newValue))
+            let snapped = (clamped * 10).rounded() / 10
+            defaults.set(snapped, forKey: Keys.playbackRate)
         }
     }
 
@@ -32,7 +36,7 @@ final class PersistenceStore {
         get {
             guard let raw = defaults.string(forKey: Keys.playMode),
                   let mode = PlayMode(rawValue: raw) else {
-                return .sequential
+                return .forward
             }
             return mode
         }
@@ -42,13 +46,31 @@ final class PersistenceStore {
     }
 
     var skipSettings: SkipSettings {
-        get { decode(Keys.skipSettings) ?? SkipSettings() }
-        set { encode(newValue, forKey: Keys.skipSettings) }
+        get {
+            var s: SkipSettings = decode(Keys.skipSettings) ?? SkipSettings()
+            s.introSeconds = min(30.0, max(1.0, (s.introSeconds * 2).rounded() / 2))
+            s.outroSeconds = min(30.0, max(1.0, (s.outroSeconds * 2).rounded() / 2))
+            return s
+        }
+        set {
+            var s = newValue
+            s.introSeconds = min(30.0, max(1.0, (s.introSeconds * 2).rounded() / 2))
+            s.outroSeconds = min(30.0, max(1.0, (s.outroSeconds * 2).rounded() / 2))
+            encode(s, forKey: Keys.skipSettings)
+        }
     }
 
     var eqSettings: EQSettings {
-        get { decode(Keys.eqSettings) ?? EQSettings() }
-        set { encode(newValue, forKey: Keys.eqSettings) }
+        get {
+            var eq: EQSettings = decode(Keys.eqSettings) ?? EQSettings()
+            if eq.bandGains.count != EQSettings.frequencies.count {
+                eq.bandGains = eq.preset.defaultGains
+            }
+            return eq
+        }
+        set {
+            encode(newValue, forKey: Keys.eqSettings)
+        }
     }
 
     var trackPositions: [String: TimeInterval] {
@@ -83,6 +105,19 @@ final class PersistenceStore {
     var customPlaylists: [CustomPlaylist] {
         get { decode(Keys.customPlaylists) ?? [] }
         set { encode(newValue, forKey: Keys.customPlaylists) }
+    }
+
+    var themeID: AppThemeID {
+        get {
+            guard let raw = defaults.string(forKey: Keys.themeID),
+                  let id = AppThemeID(rawValue: raw) else {
+                return .appleMusicDark
+            }
+            return id
+        }
+        set {
+            defaults.set(newValue.rawValue, forKey: Keys.themeID)
+        }
     }
 
     private func encode<T: Encodable>(_ value: T, forKey key: String) {

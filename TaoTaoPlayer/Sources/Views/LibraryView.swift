@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct LibraryView: View {
     @EnvironmentObject var library: LibraryManager
     @EnvironmentObject var player: AudioEnginePlayer
+    @EnvironmentObject var themeManager: ThemeManager
     let onPlayStarted: () -> Void
 
     @State private var showAudioFileImporter = false
@@ -11,10 +12,12 @@ struct LibraryView: View {
     @State private var importTargetFolder: String? = nil
     @State private var showWiFiSheet = false
     @State private var showNewFolderAlert = false
+    @State private var showThemeSheet = false
     @State private var newFolderName = ""
     @State private var searchText = ""
 
     var body: some View {
+        let theme = themeManager.theme
         NavigationStack {
             List {
                 if library.isImporting {
@@ -26,11 +29,12 @@ struct LibraryView: View {
                         }
                         .padding(.vertical, 4)
                     }
+                    .listRowBackground(theme.glassFill)
                 }
 
                 if library.allTracks.isEmpty && library.folders.isEmpty {
                     Section {
-                        emptyLibraryCard
+                        emptyLibraryCard(theme: theme)
                     }
                     .listRowBackground(Color.clear)
                 } else {
@@ -42,6 +46,7 @@ struct LibraryView: View {
                                     isCurrent: player.currentTrack?.relativePath == track.relativePath,
                                     isPlaying: player.isPlaying,
                                     savedPosition: PersistenceStore.shared.savedPosition(for: track.relativePath),
+                                    theme: theme,
                                     onPlay: {
                                         if let idx = filteredAllTracks.firstIndex(of: track) {
                                             player.playQueue(filteredAllTracks, startingAt: idx)
@@ -52,6 +57,7 @@ struct LibraryView: View {
                                         library.deleteTrack(track)
                                     }
                                 )
+                                .listRowBackground(theme.glassFill)
                             }
                         }
                     } else {
@@ -73,20 +79,23 @@ struct LibraryView: View {
                                 )
                             } label: {
                                 HStack(spacing: 14) {
-                                    Image(systemName: "music.note.list")
-                                        .font(.title3)
-                                        .foregroundColor(.accentColor)
-                                        .frame(width: 34)
+                                    Image("BookCover")
+                                        .resizable()
+                                        .scaledToFill()
+                                        .frame(width: 44, height: 44)
+                                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text("全部音频")
                                             .font(.headline)
+                                            .foregroundColor(theme.textPrimary)
                                         Text("共 \(library.allTracks.count) 个文件")
                                             .font(.caption)
-                                            .foregroundColor(.secondary)
+                                            .foregroundColor(theme.textSecondary)
                                     }
                                 }
                                 .padding(.vertical, 4)
                             }
+                            .listRowBackground(theme.glassFill)
                         }
 
                         Section("书籍 / 文件夹") {
@@ -108,21 +117,24 @@ struct LibraryView: View {
                                     )
                                 } label: {
                                     HStack(spacing: 14) {
-                                        Image(systemName: folder.name.isEmpty ? "tray.full.fill" : "folder.fill")
-                                            .font(.title3)
-                                            .foregroundColor(.accentColor)
-                                            .frame(width: 34)
+                                        Image("BookCover")
+                                            .resizable()
+                                            .scaledToFill()
+                                            .frame(width: 44, height: 44)
+                                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                         VStack(alignment: .leading, spacing: 3) {
                                             Text(folder.displayName)
                                                 .font(.headline)
+                                                .foregroundColor(theme.textPrimary)
                                                 .lineLimit(1)
                                             Text("\(folder.tracks.count) 集")
                                                 .font(.caption)
-                                                .foregroundColor(.secondary)
+                                                .foregroundColor(theme.textSecondary)
                                         }
                                     }
                                     .padding(.vertical, 4)
                                 }
+                                .listRowBackground(theme.glassFill)
                                 .swipeActions(edge: .trailing) {
                                     if !folder.name.isEmpty {
                                         Button("删除", role: .destructive) {
@@ -135,6 +147,8 @@ struct LibraryView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(LiquidGlassBackground(coverImage: player.currentArtwork, theme: theme))
             .navigationTitle("媒体库")
             .searchable(text: $searchText, prompt: "搜索集数或文件名")
             .toolbar {
@@ -178,6 +192,12 @@ struct LibraryView: View {
                         }
 
                         Button {
+                            showThemeSheet = true
+                        } label: {
+                            Label("界面色调（液态玻璃）", systemImage: "paintpalette")
+                        }
+
+                        Button {
                             library.reloadLibrary()
                         } label: {
                             Label("刷新本地目录", systemImage: "arrow.clockwise")
@@ -215,6 +235,10 @@ struct LibraryView: View {
             .sheet(isPresented: $showWiFiSheet) {
                 WiFiTransferSheet()
             }
+            .sheet(isPresented: $showThemeSheet) {
+                ThemePickerSheet()
+                    .presentationDetents([.medium])
+            }
             .alert("新建文件夹", isPresented: $showNewFolderAlert) {
                 TextField("输入书名或文件夹名称", text: $newFolderName)
                 Button("取消", role: .cancel) {}
@@ -232,18 +256,22 @@ struct LibraryView: View {
         }
     }
 
-    private var emptyLibraryCard: some View {
+    private func emptyLibraryCard(theme: AppTheme) -> some View {
         VStack(spacing: 18) {
-            Image(systemName: "books.vertical")
-                .font(.system(size: 56))
-                .foregroundColor(.accentColor)
+            Image("BookCover")
+                .resizable()
+                .scaledToFill()
+                .frame(width: 110, height: 110)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(theme.glassStroke, lineWidth: 1))
 
             Text("暂无本地音频")
                 .font(.title3.bold())
+                .foregroundColor(theme.textPrimary)
 
             Text("支持 .m4a、.mp3、.flac、.wav、.aac、.m4b。\n您可以从手机「文件」导入整个文件夹，或用 Wi-Fi 无线传书。")
                 .font(.subheadline)
-                .foregroundColor(.secondary)
+                .foregroundColor(theme.textSecondary)
                 .multilineTextAlignment(.center)
                 .lineSpacing(4)
 
@@ -283,6 +311,7 @@ struct LibraryView: View {
 struct TrackCollectionView: View {
     @EnvironmentObject var library: LibraryManager
     @EnvironmentObject var player: AudioEnginePlayer
+    @EnvironmentObject var themeManager: ThemeManager
 
     let title: String
     let folderNameForImport: String?
@@ -299,89 +328,118 @@ struct TrackCollectionView: View {
         return tracks.filter { $0.displayTitle.localizedCaseInsensitiveContains(searchText) }
     }
 
+    private var currentPlayingIndexInList: Int? {
+        guard let curPath = player.currentTrack?.relativePath else { return nil }
+        return filteredTracks.firstIndex { $0.relativePath == curPath }
+    }
+
     var body: some View {
         let _ = library.progressRevision
-        List {
-            if !filteredTracks.isEmpty {
-                Section {
-                    Button {
-                        player.playQueue(filteredTracks, startingAt: 0)
-                        onPlayStarted()
-                    } label: {
-                        HStack {
-                            Image(systemName: "play.fill")
-                            Text("播放全部 (\(filteredTracks.count) 集)")
-                                .fontWeight(.semibold)
+        let theme = themeManager.theme
+
+        ScrollViewReader { proxy in
+            List {
+                if !filteredTracks.isEmpty {
+                    Section {
+                        Button {
+                            let startIdx = player.playMode == .reverse ? filteredTracks.count - 1 : 0
+                            player.playQueue(filteredTracks, startingAt: startIdx)
+                            onPlayStarted()
+                        } label: {
+                            HStack {
+                                Image(systemName: "play.fill")
+                                Text("\(player.playMode.title)全部 (\(filteredTracks.count) 集)")
+                                    .fontWeight(.semibold)
+                            }
+                            .foregroundColor(theme.accent)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.vertical, 4)
                         }
-                        .foregroundColor(.accentColor)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.vertical, 4)
+                    }
+                    .listRowBackground(theme.glassFill)
+
+                    if let activeIdx = currentPlayingIndexInList {
+                        Section {
+                            CurrentTrackJumpBanner(activeIndex: activeIdx, theme: theme) {
+                                jumpToCurrent(proxy: proxy)
+                            }
+                            .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                        }
+                        .listRowBackground(Color.clear)
+                    }
+                }
+
+                Section(filteredTracks.isEmpty ? "章节列表" : "章节列表（共 \(filteredTracks.count) 集）") {
+                    if filteredTracks.isEmpty {
+                        Text("该文件夹暂无音频，点击右上角即可导入")
+                            .foregroundColor(theme.textSecondary)
+                            .font(.subheadline)
+                            .listRowBackground(theme.glassFill)
+                    } else {
+                        ForEach(Array(filteredTracks.indices), id: \.self) { idx in
+                            let track = filteredTracks[idx]
+                            let isCurrent = player.currentTrack?.relativePath == track.relativePath
+                            TrackRowView(
+                                track: track,
+                                episodeNumber: idx + 1,
+                                isCurrent: isCurrent,
+                                isPlaying: player.isPlaying,
+                                savedPosition: PersistenceStore.shared.savedPosition(for: track.relativePath),
+                                theme: theme,
+                                onPlay: {
+                                    player.playQueue(filteredTracks, startingAt: idx)
+                                    onPlayStarted()
+                                },
+                                onDelete: {
+                                    library.deleteTrack(track)
+                                }
+                            )
+                            .id(track.id)
+                            .listRowBackground(isCurrent ? theme.accent.opacity(0.14) : theme.glassFill)
+                            .contextMenu {
+                                Button {
+                                    player.playQueue(filteredTracks, startingAt: idx)
+                                    onPlayStarted()
+                                } label: {
+                                    Label("从本集开始播放", systemImage: "play.fill")
+                                }
+
+                                Button {
+                                    player.appendToQueue([track])
+                                } label: {
+                                    Label("加入当前播放队列", systemImage: "text.append")
+                                }
+
+                                Button {
+                                    trackToAddToPlaylist = track
+                                } label: {
+                                    Label("添加到自建播放列表", systemImage: "plus.rectangle.on.folder")
+                                }
+
+                                if PersistenceStore.shared.savedPosition(for: track.relativePath) > 1.0 {
+                                    Button {
+                                        library.clearProgress(for: track)
+                                    } label: {
+                                        Label("清除断点进度", systemImage: "arrow.counterclockwise")
+                                    }
+                                }
+
+                                Divider()
+
+                                Button(role: .destructive) {
+                                    library.deleteTrack(track)
+                                } label: {
+                                    Label("删除文件", systemImage: "trash")
+                                }
+                            }
+                        }
                     }
                 }
             }
-
-            Section {
-                if filteredTracks.isEmpty {
-                    Text("该文件夹暂无音频，点击右上角即可导入")
-                        .foregroundColor(.secondary)
-                        .font(.subheadline)
-                } else {
-                    ForEach(filteredTracks) { track in
-                        TrackRowView(
-                            track: track,
-                            isCurrent: player.currentTrack?.relativePath == track.relativePath,
-                            isPlaying: player.isPlaying,
-                            savedPosition: PersistenceStore.shared.savedPosition(for: track.relativePath),
-                            onPlay: {
-                                if let idx = filteredTracks.firstIndex(of: track) {
-                                    player.playQueue(filteredTracks, startingAt: idx)
-                                    onPlayStarted()
-                                }
-                            },
-                            onDelete: {
-                                library.deleteTrack(track)
-                            }
-                        )
-                        .contextMenu {
-                            Button {
-                                if let idx = filteredTracks.firstIndex(of: track) {
-                                    player.playQueue(filteredTracks, startingAt: idx)
-                                    onPlayStarted()
-                                }
-                            } label: {
-                                Label("从本集开始播放", systemImage: "play.fill")
-                            }
-
-                            Button {
-                                player.appendToQueue([track])
-                            } label: {
-                                Label("加入当前播放队列", systemImage: "text.append")
-                            }
-
-                            Button {
-                                trackToAddToPlaylist = track
-                            } label: {
-                                Label("添加到自建播放列表", systemImage: "plus.rectangle.on.folder")
-                            }
-
-                            if PersistenceStore.shared.savedPosition(for: track.relativePath) > 1.0 {
-                                Button {
-                                    library.clearProgress(for: track)
-                                } label: {
-                                    Label("清除断点进度", systemImage: "arrow.counterclockwise")
-                                }
-                            }
-
-                            Divider()
-
-                            Button(role: .destructive) {
-                                library.deleteTrack(track)
-                            } label: {
-                                Label("删除文件", systemImage: "trash")
-                            }
-                        }
-                    }
-                }
+            .scrollContentBackground(.hidden)
+            .background(LiquidGlassBackground(coverImage: player.currentArtwork, theme: theme))
+            .onAppear {
+                jumpToCurrent(proxy: proxy)
             }
         }
         .navigationTitle(title)
@@ -410,13 +468,25 @@ struct TrackCollectionView: View {
                 .presentationDetents([.medium])
         }
     }
+
+    private func jumpToCurrent(proxy: ScrollViewProxy) {
+        guard let cur = currentPlayingIndexInList, filteredTracks.indices.contains(cur) else { return }
+        let targetID = filteredTracks[cur].id
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+            withAnimation {
+                proxy.scrollTo(targetID, anchor: .center)
+            }
+        }
+    }
 }
 
 struct TrackRowView: View {
     let track: AudioTrack
+    var episodeNumber: Int? = nil
     let isCurrent: Bool
     let isPlaying: Bool
     let savedPosition: TimeInterval
+    let theme: AppTheme
     let onPlay: () -> Void
     let onDelete: () -> Void
 
@@ -424,28 +494,30 @@ struct TrackRowView: View {
         Button(action: onPlay) {
             HStack(spacing: 12) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(isCurrent ? Color.accentColor.opacity(0.22) : Color.secondary.opacity(0.14))
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(isCurrent ? theme.accent.opacity(0.22) : theme.glassFillElevated)
                         .frame(width: 40, height: 40)
 
-                    Image(systemName: isCurrent ? (isPlaying ? "waveform" : "pause.fill") : "music.note")
-                        .foregroundColor(isCurrent ? .accentColor : .secondary)
+                    if isCurrent {
+                        Image(systemName: isPlaying ? "waveform" : "pause.fill")
+                            .foregroundColor(theme.accent)
+                    } else if let episodeNumber {
+                        Text("\(episodeNumber)")
+                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .foregroundColor(theme.textSecondary)
+                    } else {
+                        Image(systemName: "music.note")
+                            .foregroundColor(theme.textSecondary)
+                    }
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(track.displayTitle)
                         .font(.subheadline.weight(isCurrent ? .bold : .medium))
-                        .foregroundColor(isCurrent ? .accentColor : .primary)
+                        .foregroundColor(isCurrent ? theme.accent : theme.textPrimary)
                         .lineLimit(2)
 
                     HStack(spacing: 8) {
-                        Text(track.fileExtension)
-                            .font(.system(size: 10, weight: .bold))
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2)
-                            .background(Color.secondary.opacity(0.18))
-                            .clipShape(RoundedRectangle(cornerRadius: 4))
-
                         if track.duration > 0 {
                             Text(TimeFormatter.format(track.duration))
                         }
@@ -454,11 +526,11 @@ struct TrackRowView: View {
 
                         if savedPosition > 1.0 && !isCurrent {
                             Text("已听 \(TimeFormatter.format(savedPosition))")
-                                .foregroundColor(.accentColor)
+                                .foregroundColor(theme.accent)
                         }
                     }
                     .font(.caption2)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(theme.textSecondary)
                 }
 
                 Spacer()
@@ -474,17 +546,21 @@ struct TrackRowView: View {
 
 struct SelectPlaylistSheet: View {
     @EnvironmentObject var library: LibraryManager
+    @EnvironmentObject var player: AudioEnginePlayer
+    @EnvironmentObject var themeManager: ThemeManager
     @Environment(\.dismiss) private var dismiss
     let tracksToAdd: [AudioTrack]
     @State private var showCreateAlert = false
     @State private var newName = ""
 
     var body: some View {
+        let theme = themeManager.theme
         NavigationStack {
             List {
                 if library.customPlaylists.isEmpty {
                     Text("还没有自建播放列表，点击右上角新建一个。")
-                        .foregroundColor(.secondary)
+                        .foregroundColor(theme.textSecondary)
+                        .listRowBackground(theme.glassFill)
                 } else {
                     ForEach(library.customPlaylists) { playlist in
                         Button {
@@ -496,12 +572,15 @@ struct SelectPlaylistSheet: View {
                                 Spacer()
                                 Text("\(playlist.trackRelativePaths.count) 集")
                                     .font(.caption)
-                                    .foregroundColor(.secondary)
+                                    .foregroundColor(theme.textSecondary)
                             }
                         }
+                        .listRowBackground(theme.glassFill)
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(LiquidGlassBackground(coverImage: player.currentArtwork, theme: theme))
             .navigationTitle("添加到播放列表")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

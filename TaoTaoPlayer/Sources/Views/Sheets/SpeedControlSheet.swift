@@ -2,53 +2,36 @@ import SwiftUI
 
 struct SpeedControlSheet: View {
     @EnvironmentObject var player: AudioEnginePlayer
+    @EnvironmentObject var themeManager: ThemeManager
     @Environment(\.dismiss) private var dismiss
 
-    private let presets: [Float] = [0.5, 0.8, 1.0, 1.25, 1.5, 1.75, 2.0]
-
     var body: some View {
+        let theme = themeManager.theme
         NavigationStack {
-            VStack(spacing: 24) {
-                VStack(spacing: 6) {
-                    Text(String(format: "%.2fx", player.playbackRate))
-                        .font(.system(size: 44, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundColor(.accentColor)
+            VStack(spacing: 28) {
+                Spacer(minLength: 4)
 
-                    Text("变速不变调 · 支持 0.5x ~ 2.0x 精细调节")
+                VStack(spacing: 6) {
+                    Text(String(format: "%.1fx", player.playbackRate))
+                        .font(.system(size: 52, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundColor(theme.accent)
+
+                    Text("拖动滑轨调节 · 0.5x ~ 2.0x（变速不变调）")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(theme.textSecondary)
                 }
-                .padding(.top, 8)
 
                 VStack(spacing: 10) {
-                    HStack(spacing: 14) {
-                        Button {
-                            player.playbackRate = max(0.5, (player.playbackRate * 20 - 1).rounded() / 20)
-                        } label: {
-                            Image(systemName: "minus.circle.fill")
-                                .font(.title2)
-                                .foregroundColor(.secondary)
-                        }
-
-                        Slider(
-                            value: Binding(
-                                get: { Double(player.playbackRate) },
-                                set: { player.playbackRate = Float(($0 * 20).rounded() / 20) }
-                            ),
-                            in: 0.5...2.0,
-                            step: 0.05
-                        )
-                        .tint(.accentColor)
-
-                        Button {
-                            player.playbackRate = min(2.0, (player.playbackRate * 20 + 1).rounded() / 20)
-                        } label: {
-                            Image(systemName: "plus.circle.fill")
-                                .font(.title2)
-                                .foregroundColor(.secondary)
-                        }
-                    }
+                    Slider(
+                        value: Binding(
+                            get: { Double(player.playbackRate) },
+                            set: { player.playbackRate = Float(($0 * 10).rounded() / 10) }
+                        ),
+                        in: 0.5...2.0,
+                        step: 0.1
+                    )
+                    .tint(theme.accent)
 
                     HStack {
                         Text("0.5x")
@@ -60,35 +43,20 @@ struct SpeedControlSheet: View {
                         Text("2.0x")
                     }
                     .font(.caption2.monospacedDigit())
-                    .foregroundColor(.secondary)
-                    .padding(.horizontal, 36)
+                    .foregroundColor(theme.textSecondary)
                 }
-
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
-                    ForEach(presets, id: \.self) { rate in
-                        let isSelected = abs(player.playbackRate - rate) < 0.01
-                        Button {
-                            player.playbackRate = rate
-                        } label: {
-                            Text(String(format: "%.2gx", rate))
-                                .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .background(isSelected ? Color.accentColor : Color.secondary.opacity(0.18))
-                                .foregroundColor(isSelected ? .black : .primary)
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        }
-                    }
-                }
+                .padding(16)
+                .liquidGlass(theme: theme, cornerRadius: 16, elevated: true)
 
                 Spacer()
             }
             .padding(20)
+            .background(LiquidGlassBackground(coverImage: player.currentArtwork, theme: theme))
             .navigationTitle("倍速播放")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button("恢复默认") {
+                    Button("恢复 1.0x") {
                         player.playbackRate = 1.0
                     }
                 }

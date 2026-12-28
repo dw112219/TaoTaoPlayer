@@ -14,21 +14,19 @@ final class AudioEnginePlayer: ObservableObject {
     @Published var playbackRate: Float {
         didSet {
             let clamped = min(2.0, max(0.5, playbackRate))
-            if playbackRate != clamped {
-                playbackRate = clamped
+            let snapped = (clamped * 10).rounded() / 10
+            if abs(playbackRate - snapped) > 0.001 {
+                playbackRate = snapped
                 return
             }
-            timePitchNode.rate = clamped
-            PersistenceStore.shared.playbackRate = clamped
+            timePitchNode.rate = snapped
+            PersistenceStore.shared.playbackRate = snapped
             updateNowPlayingPlaybackState()
         }
     }
     @Published var playMode: PlayMode {
         didSet {
             PersistenceStore.shared.playMode = playMode
-            if playMode == .shuffle {
-                rebuildShuffleOrder(keepingCurrent: true)
-            }
         }
     }
     @Published var skipSettings: SkipSettings {
@@ -56,7 +54,7 @@ final class AudioEnginePlayer: ObservableObject {
     private let engine = AVAudioEngine()
     private let playerNode = AVAudioPlayerNode()
     private let timePitchNode = AVAudioUnitTimePitch()
-    private let eqNode = AVAudioUnitEQ(numberOfBands: 5)
+    private let eqNode = AVAudioUnitEQ(numberOfBands: EQSettings.frequencies.count)
 
     private var audioFile: AVAudioFile?
     private var connectedFormat: AVAudioFormat?
@@ -76,7 +74,6 @@ final class AudioEnginePlayer: ObservableObject {
     private var sleepEndDate: Date?
     private var lastPositionSaveDate: Date = .distantPast
     private var artworkTask: Task<Void, Never>?
-    private var shuffledOrder: [Int] = []
     private var defaultLockScreenArtwork: UIImage?
     private var notificationTokens: [NSObjectProtocol] = []
 
@@ -92,7 +89,7 @@ final class AudioEnginePlayer: ObservableObject {
         setupNotifications()
         applyEQSettings()
         startProgressTimer()
-        defaultLockScreenArtwork = Self.makeFallbackArtwork()
+        defaultLockScreenArtwork = UIImage(named: "BookCover") ?? Self.makeFallbackArtwork()
     }
 
     deinit {
@@ -289,9 +286,6 @@ final class AudioEnginePlayer: ObservableObject {
         guard !restoredQueue.isEmpty else { return }
 
         queue = restoredQueue
-        if playMode == .shuffle {
-            rebuildShuffleOrder(keepingCurrent: false)
-        }
 
         if let savedCurrent = PersistenceStore.shared.currentTrackPath,
            let idx = restoredQueue.firstIndex(where: { $0.relativePath == savedCurrent }) {
@@ -306,9 +300,6 @@ final class AudioEnginePlayer: ObservableObject {
         saveCurrentTrackPosition()
         queue = tracks
         PersistenceStore.shared.queuePaths = tracks.map { $0.relativePath }
-        if playMode == .shuffle {
-            rebuildShuffleOrder(keepingCurrent: false)
-        }
         loadTrack(at: index, autoPlay: true)
     }
 
@@ -318,9 +309,6 @@ final class AudioEnginePlayer: ObservableObject {
         guard !newTracks.isEmpty else { return }
         queue.append(contentsOf: newTracks)
         PersistenceStore.shared.queuePaths = queue.map { $0.relativePath }
-        if playMode == .shuffle {
-            rebuildShuffleOrder(keepingCurrent: true)
-        }
         if currentIndex == nil {
             loadTrack(at: 0, autoPlay: false)
         }
@@ -348,10 +336,6 @@ final class AudioEnginePlayer: ObservableObject {
         } else if let path = currentPath, let newIdx = queue.firstIndex(where: { $0.relativePath == path }) {
             currentIndex = newIdx
         }
-
-        if playMode == .shuffle {
-            rebuildShuffleOrder(keepingCurrent: true)
-        }
     }
 
     func moveInQueue(from source: IndexSet, to destination: Int) {
@@ -360,9 +344,6 @@ final class AudioEnginePlayer: ObservableObject {
         PersistenceStore.shared.queuePaths = queue.map { $0.relativePath }
         if let path = currentPath, let newIdx = queue.firstIndex(where: { $0.relativePath == path }) {
             currentIndex = newIdx
-        }
-        if playMode == .shuffle {
-            rebuildShuffleOrder(keepingCurrent: true)
         }
     }
 
@@ -416,7 +397,6 @@ final class AudioEnginePlayer: ObservableObject {
             currentIndex = index
             PersistenceStore.shared.currentTrackPath = track.relativePath
 
-            // Calculate initial resume or skip-intro start position
             var initialTime: TimeInterval = 0
             if !forceFromStart {
                 let saved = PersistenceStore.shared.savedPosition(for: track.relativePath)
@@ -619,16 +599,16 @@ final class AudioEnginePlayer: ObservableObject {
     func nextTrack() {
         guard !queue.isEmpty else { return }
         guard let current = currentIndex else {
-            loadTrack(at: 0, autoPlay: true)
+            loadTrack(at: playMode == .reverse ? queue.count - 1 : 0, autoPlay: true)
             return
         }
 
         let nextIdx: Int
         switch playMode {
-        case .shuffle:
-            nextIdx = nextShuffleIndex(from: current)
-        case .sequential, .repeatAll, .repeatOne:
+        case .forward:
             nextIdx = (current + 1) % queue.count
+        case .reverse:
+            nextIdx = (current - 1 + queue.count) % queue.count
         }
         loadTrack(at: nextIdx, autoPlay: true)
     }
@@ -636,16 +616,16 @@ final class AudioEnginePlayer: ObservableObject {
     func previousTrack() {
         guard !queue.isEmpty else { return }
         guard let current = currentIndex else {
-            loadTrack(at: 0, autoPlay: true)
+            loadTrack(at: playMode == .reverse ? queue.count - 1 : 0, autoPlay: true)
             return
         }
 
         let prevIdx: Int
         switch playMode {
-        case .shuffle:
-            prevIdx = previousShuffleIndex(from: current)
-        case .sequential, .repeatAll, .repeatOne:
+        case .forward:
             prevIdx = (current - 1 + queue.count) % queue.count
+        case .reverse:
+            prevIdx = (current + 1) % queue.count
         }
         loadTrack(at: prevIdx, autoPlay: true)
     }
@@ -660,7 +640,6 @@ final class AudioEnginePlayer: ObservableObject {
             PersistenceStore.shared.savePosition(0, for: finished.relativePath)
         }
 
-        // Check episode-based sleep timer
         if case .episodes(let remaining, let total) = sleepTimerTarget {
             let nextRemaining = remaining - 1
             if nextRemaining <= 0 {
@@ -679,20 +658,18 @@ final class AudioEnginePlayer: ObservableObject {
         }
 
         switch playMode {
-        case .repeatOne:
-            loadTrack(at: current, autoPlay: true, forceFromStart: true)
-        case .sequential:
+        case .forward:
             if current + 1 < queue.count {
                 loadTrack(at: current + 1, autoPlay: true, forceFromStart: true)
             } else {
                 pauseAtStartOfCurrentOrEnd()
             }
-        case .repeatAll:
-            let next = (current + 1) % queue.count
-            loadTrack(at: next, autoPlay: true, forceFromStart: true)
-        case .shuffle:
-            let next = nextShuffleIndex(from: current)
-            loadTrack(at: next, autoPlay: true, forceFromStart: true)
+        case .reverse:
+            if current - 1 >= 0 {
+                loadTrack(at: current - 1, autoPlay: true, forceFromStart: true)
+            } else {
+                pauseAtStartOfCurrentOrEnd()
+            }
         }
     }
 
@@ -702,20 +679,18 @@ final class AudioEnginePlayer: ObservableObject {
             return
         }
         switch playMode {
-        case .repeatOne:
-            loadTrack(at: current, autoPlay: false, forceFromStart: true)
-        case .sequential:
+        case .forward:
             if current + 1 < queue.count {
                 loadTrack(at: current + 1, autoPlay: false, forceFromStart: true)
             } else {
                 pauseAtStartOfCurrentOrEnd()
             }
-        case .repeatAll:
-            let next = (current + 1) % queue.count
-            loadTrack(at: next, autoPlay: false, forceFromStart: true)
-        case .shuffle:
-            let next = nextShuffleIndex(from: current)
-            loadTrack(at: next, autoPlay: false, forceFromStart: true)
+        case .reverse:
+            if current - 1 >= 0 {
+                loadTrack(at: current - 1, autoPlay: false, forceFromStart: true)
+            } else {
+                pauseAtStartOfCurrentOrEnd()
+            }
         }
     }
 
@@ -773,7 +748,7 @@ final class AudioEnginePlayer: ObservableObject {
         }
     }
 
-    // MARK: - EQ
+    // MARK: - 10-Band EQ
 
     func applyEQPreset(_ preset: EQPreset) {
         var updated = eqSettings
@@ -791,9 +766,10 @@ final class AudioEnginePlayer: ObservableObject {
     }
 
     func setEQBandGain(_ gain: Float, at index: Int) {
-        guard index >= 0 && index < 5 else { return }
+        let count = EQSettings.frequencies.count
+        guard index >= 0 && index < count else { return }
         var updated = eqSettings
-        while updated.bandGains.count < 5 {
+        while updated.bandGains.count < count {
             updated.bandGains.append(0)
         }
         updated.isEnabled = true
@@ -803,14 +779,15 @@ final class AudioEnginePlayer: ObservableObject {
     }
 
     private func applyEQSettings() {
+        let count = EQSettings.frequencies.count
         if !eqSettings.isEnabled || eqSettings.preset == .original {
             eqNode.bypass = true
-            for i in 0..<5 {
+            for i in 0..<count {
                 eqNode.bands[i].gain = 0
             }
         } else {
             eqNode.bypass = false
-            for i in 0..<5 {
+            for i in 0..<count {
                 let gain = i < eqSettings.bandGains.count ? eqSettings.bandGains[i] : 0
                 eqNode.bands[i].gain = min(12, max(-12, gain))
             }
@@ -832,13 +809,11 @@ final class AudioEnginePlayer: ObservableObject {
         guard isPlaying else { return }
         updateCurrentTimeFromNode()
 
-        // Periodic resume save every 3s
         if Date().timeIntervalSince(lastPositionSaveDate) >= 3.0 {
             saveCurrentTrackPosition()
             lastPositionSaveDate = Date()
         }
 
-        // Skip Outro check
         if !bypassOutroForCurrentSeek,
            skipSettings.isEnabled,
            skipSettings.outroSeconds > 0,
@@ -870,51 +845,21 @@ final class AudioEnginePlayer: ObservableObject {
         PersistenceStore.shared.savePosition(currentTime, for: track.relativePath)
     }
 
-    // MARK: - Shuffle Helper
-
-    private func rebuildShuffleOrder(keepingCurrent: Bool) {
-        var indices = Array(queue.indices)
-        indices.shuffle()
-        if keepingCurrent, let current = currentIndex, let pos = indices.firstIndex(of: current) {
-            indices.remove(at: pos)
-            indices.insert(current, at: 0)
-        }
-        shuffledOrder = indices
-    }
-
-    private func nextShuffleIndex(from current: Int) -> Int {
-        guard queue.count > 1 else { return current }
-        if shuffledOrder.count != queue.count {
-            rebuildShuffleOrder(keepingCurrent: true)
-        }
-        if let pos = shuffledOrder.firstIndex(of: current), pos + 1 < shuffledOrder.count {
-            return shuffledOrder[pos + 1]
-        }
-        rebuildShuffleOrder(keepingCurrent: false)
-        if shuffledOrder.first == current, shuffledOrder.count > 1 {
-            shuffledOrder.swapAt(0, 1)
-        }
-        return shuffledOrder.first ?? ((current + 1) % queue.count)
-    }
-
-    private func previousShuffleIndex(from current: Int) -> Int {
-        guard queue.count > 1 else { return current }
-        if let pos = shuffledOrder.firstIndex(of: current), pos > 0 {
-            return shuffledOrder[pos - 1]
-        }
-        return (current - 1 + queue.count) % queue.count
-    }
-
     // MARK: - Metadata & Now Playing Lock Screen
 
     private func loadMetadataAndArtwork(for track: AudioTrack) {
         artworkTask?.cancel()
-        currentArtwork = nil
+        let fallbackCover = defaultLockScreenArtwork
+        currentArtwork = fallbackCover
 
         let url = track.fileURL
+        let folderURL = url.deletingLastPathComponent()
+
         artworkTask = Task { [weak self] in
-            let asset = AVURLAsset(url: url)
             var foundImage: UIImage?
+
+            // 1. Check embedded audio metadata artwork
+            let asset = AVURLAsset(url: url)
             if let metadata = try? await asset.load(.commonMetadata) {
                 for item in metadata where item.commonKey == .commonKeyArtwork {
                     if let data = try? await item.load(.dataValue),
@@ -924,10 +869,26 @@ final class AudioEnginePlayer: ObservableObject {
                     }
                 }
             }
+
+            // 2. Fallback to folder cover.jpg / cover.png if present
+            if foundImage == nil {
+                for candidate in ["cover.jpg", "cover.jpeg", "cover.png", "Cover.jpg", "Cover.png"] {
+                    let candidateURL = folderURL.appendingPathComponent(candidate)
+                    if let data = try? Data(contentsOf: candidateURL),
+                       let image = UIImage(data: data) {
+                        foundImage = image
+                        break
+                    }
+                }
+            }
+
+            // 3. Final default bundled BookCover
+            let finalImage = foundImage ?? fallbackCover
+
             guard !Task.isCancelled else { return }
             await MainActor.run {
                 guard let self, self.currentTrack?.relativePath == track.relativePath else { return }
-                self.currentArtwork = foundImage
+                self.currentArtwork = finalImage
                 self.updateNowPlayingInfo()
             }
         }
@@ -942,7 +903,7 @@ final class AudioEnginePlayer: ObservableObject {
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: track.displayTitle,
             MPMediaItemPropertyAlbumTitle: track.folderDisplayName,
-            MPMediaItemPropertyArtist: "韬韬播放器",
+            MPMediaItemPropertyArtist: "Tao Player",
             MPMediaItemPropertyPlaybackDuration: duration,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: currentTime,
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(playbackRate) : 0.0,
@@ -972,25 +933,11 @@ final class AudioEnginePlayer: ObservableObject {
         let renderer = UIGraphicsImageRenderer(size: size)
         return renderer.image { context in
             let colors = [
-                UIColor(red: 0.09, green: 0.11, blue: 0.20, alpha: 1.0).cgColor,
-                UIColor(red: 0.28, green: 0.24, blue: 0.56, alpha: 1.0).cgColor
+                UIColor(red: 0.08, green: 0.08, blue: 0.11, alpha: 1.0).cgColor,
+                UIColor(red: 0.22, green: 0.12, blue: 0.16, alpha: 1.0).cgColor
             ] as CFArray
             if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1]) {
                 context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
-            }
-
-            let barColor = UIColor(red: 1.0, green: 0.84, blue: 0.47, alpha: 1.0)
-            barColor.setFill()
-            let heights: [CGFloat] = [110, 190, 280, 220, 140]
-            let barW: CGFloat = 34
-            let gap: CGFloat = 24
-            let totalW = CGFloat(heights.count) * barW + CGFloat(heights.count - 1) * gap
-            let startX = (size.width - totalW) / 2
-            for (i, h) in heights.enumerated() {
-                let x = startX + CGFloat(i) * (barW + gap)
-                let y = (size.height - h) / 2
-                let path = UIBezierPath(roundedRect: CGRect(x: x, y: y, width: barW, height: h), cornerRadius: 17)
-                path.fill()
             }
         }
     }

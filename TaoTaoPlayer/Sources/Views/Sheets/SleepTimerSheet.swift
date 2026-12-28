@@ -2,12 +2,14 @@ import SwiftUI
 
 struct SleepTimerSheet: View {
     @EnvironmentObject var player: AudioEnginePlayer
+    @EnvironmentObject var themeManager: ThemeManager
     @Environment(\.dismiss) private var dismiss
 
     private let minuteOptions = [10, 20, 30, 60]
     private let episodeOptions = [1, 2, 3]
 
     var body: some View {
+        let theme = themeManager.theme
         NavigationStack {
             List {
                 if player.sleepTimerTarget.isActive {
@@ -16,10 +18,10 @@ struct SleepTimerSheet: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("定时关闭运行中")
                                     .font(.headline)
-                                    .foregroundColor(.accentColor)
+                                    .foregroundColor(theme.accent)
                                 Text(activeDescription)
                                     .font(.subheadline)
-                                    .foregroundColor(.secondary)
+                                    .foregroundColor(theme.textSecondary)
                             }
                             Spacer()
                             Button("取消定时", role: .destructive) {
@@ -29,6 +31,7 @@ struct SleepTimerSheet: View {
                         }
                         .padding(.vertical, 4)
                     }
+                    .listRowBackground(theme.glassFill)
                 }
 
                 Section("按时间定时关闭") {
@@ -53,15 +56,16 @@ struct SleepTimerSheet: View {
                                 }
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 14)
-                                .background(isSelected ? Color.accentColor : Color.secondary.opacity(0.18))
-                                .foregroundColor(isSelected ? .black : .primary)
-                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .background(isSelected ? theme.accent : theme.glassFillElevated)
+                                .foregroundColor(isSelected ? theme.accentText : theme.textPrimary)
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                             }
                             .buttonStyle(.plain)
                         }
                     }
                     .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
                 }
+                .listRowBackground(theme.glassFill)
 
                 Section("按集数定时关闭") {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 10) {
@@ -85,15 +89,16 @@ struct SleepTimerSheet: View {
                                 }
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 14)
-                                .background(isSelected ? Color.accentColor : Color.secondary.opacity(0.18))
-                                .foregroundColor(isSelected ? .black : .primary)
-                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .background(isSelected ? theme.accent : theme.glassFillElevated)
+                                .foregroundColor(isSelected ? theme.accentText : theme.textPrimary)
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                             }
                             .buttonStyle(.plain)
                         }
                     }
                     .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
                 }
+                .listRowBackground(theme.glassFill)
 
                 if player.sleepTimerTarget.isActive {
                     Section {
@@ -103,8 +108,11 @@ struct SleepTimerSheet: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .center)
                     }
+                    .listRowBackground(theme.glassFill)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(LiquidGlassBackground(coverImage: player.currentArtwork, theme: theme))
             .navigationTitle("定时播放")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

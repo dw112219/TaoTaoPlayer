@@ -4,12 +4,14 @@ import SwiftUI
 struct TaoTaoPlayerApp: App {
     @StateObject private var player = AudioEnginePlayer()
     @StateObject private var library = LibraryManager()
+    @StateObject private var themeManager = ThemeManager()
 
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .environmentObject(player)
                 .environmentObject(library)
+                .environmentObject(themeManager)
                 .onAppear {
                     player.restoreLastSession(from: library.allTracks)
                 }
