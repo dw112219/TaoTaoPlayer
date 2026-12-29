@@ -101,25 +101,32 @@ struct LiquidGlassBackground: View {
     let theme: AppTheme
 
     var body: some View {
-        ZStack {
-            theme.backgroundGradient
+        GeometryReader { geo in
+            ZStack {
+                theme.backgroundGradient
 
-            Group {
-                if let coverImage {
-                    Image(uiImage: coverImage)
-                        .resizable()
-                        .scaledToFill()
-                } else {
-                    Image("BookCover")
-                        .resizable()
-                        .scaledToFill()
+                Group {
+                    if let coverImage {
+                        Image(uiImage: coverImage)
+                            .resizable()
+                            .scaledToFill()
+                    } else {
+                        Image("BookCover")
+                            .resizable()
+                            .scaledToFill()
+                    }
                 }
-            }
-            .blur(radius: 68)
-            .scaleEffect(1.3)
-            .opacity(theme.isDark ? 0.45 : 0.28)
+                .frame(width: geo.size.width, height: geo.size.height)
+                .clipped()
+                .blur(radius: 68)
+                .scaleEffect(1.3)
+                .opacity(theme.isDark ? 0.45 : 0.28)
+                .clipped()
 
-            theme.ambientTint
+                theme.ambientTint
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipped()
         }
         .ignoresSafeArea()
     }

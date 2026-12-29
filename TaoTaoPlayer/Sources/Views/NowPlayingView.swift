@@ -20,41 +20,48 @@ struct NowPlayingView: View {
 
     var body: some View {
         let theme = themeManager.theme
-        ZStack {
-            LiquidGlassBackground(coverImage: player.currentArtwork, theme: theme)
+        GeometryReader { geo in
+            let horizontalPad: CGFloat = geo.size.width >= 410 ? 24 : 20
+            let coverSize = min(max(210, geo.size.width - horizontalPad * 2 - 56), geo.size.height * 0.42, 304)
 
-            if let track = player.currentTrack {
-                VStack(spacing: 18) {
-                    topMenuBar(theme: theme)
+            Group {
+                if let track = player.currentTrack {
+                    VStack(spacing: geo.size.height > 720 ? 18 : 14) {
+                        topMenuBar(theme: theme)
 
-                    Spacer(minLength: 4)
+                        Spacer(minLength: 4)
 
-                    artworkCard(theme: theme)
+                        artworkCard(size: coverSize, theme: theme)
 
-                    trackInfoSection(track: track, theme: theme)
+                        trackInfoSection(track: track, theme: theme)
 
-                    if let errorMessage = player.errorMessage {
-                        Text(errorMessage)
-                            .font(.caption)
-                            .foregroundColor(theme.accent)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal)
+                        if let errorMessage = player.errorMessage {
+                            Text(errorMessage)
+                                .font(.caption)
+                                .foregroundColor(theme.accent)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal)
+                        }
+
+                        Spacer(minLength: 2)
+
+                        progressWithSkipRow(theme: theme)
+
+                        mainTransportRow(theme: theme)
+
+                        Spacer(minLength: 4)
                     }
-
-                    Spacer(minLength: 2)
-
-                    progressWithSkipRow(theme: theme)
-
-                    mainTransportRow(theme: theme)
-
-                    Spacer(minLength: 4)
+                    .padding(.horizontal, horizontalPad)
+                    .padding(.top, 6)
+                    .padding(.bottom, 12)
+                } else {
+                    emptyStateView(theme: theme)
                 }
-                .padding(.horizontal, 22)
-                .padding(.top, 6)
-                .padding(.bottom, 12)
-            } else {
-                emptyStateView(theme: theme)
             }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .background {
+            LiquidGlassBackground(coverImage: player.currentArtwork, theme: theme)
         }
         .sheet(isPresented: $showSpeedSheet) {
             SpeedControlSheet()
@@ -134,13 +141,14 @@ struct NowPlayingView: View {
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundColor(theme.textPrimary)
                 }
+                .contentShape(Circle())
             }
         }
     }
 
     // MARK: - Cover Artwork (No audio format displayed)
 
-    private func artworkCard(theme: AppTheme) -> some View {
+    private func artworkCard(size: CGFloat, theme: AppTheme) -> some View {
         Group {
             if let image = player.currentArtwork {
                 Image(uiImage: image)
@@ -152,8 +160,8 @@ struct NowPlayingView: View {
                     .scaledToFill()
             }
         }
-        .frame(maxWidth: 286, maxHeight: 286)
-        .aspectRatio(1, contentMode: .fit)
+        .frame(width: size, height: size)
+        .clipped()
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
@@ -170,6 +178,9 @@ struct NowPlayingView: View {
             .foregroundColor(theme.textPrimary)
             .multilineTextAlignment(.center)
             .lineLimit(2)
+            .truncationMode(.tail)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
     }
 
     // MARK: - Reference Layout Row 1: [↺]  [Slider + Times]  [↻]
@@ -310,6 +321,7 @@ struct NowPlayingView: View {
                 .resizable()
                 .scaledToFill()
                 .frame(width: 170, height: 170)
+                .clipped()
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 24, style: .continuous)
